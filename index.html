@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#10242b"><title>Cable live view</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2310242b'/%3E%3Cpath d='M0 22h64M0 42h64' stroke='%2300b0f0' stroke-width='7'/%3E%3Crect x='20' y='16' width='24' height='32' fill='%23d0141a' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--y:#f4dc4a;--p:#10242b}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;min-height:100%;background:#0b1a1f;color:#e8f0f1;font:17px/1.45 system-ui,Roboto,Arial,sans-serif}
+[hidden]{display:none!important}
+button,select,.bt{min-height:48px;border:1px solid #4b656d;background:#132a32;color:#e8f0f1;border-radius:8px;padding:0 14px;font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #2aa3bd;outline-offset:2px}
+.go{background:var(--y);border-color:var(--y);color:#10242b;font-weight:700}
+#st{max-width:560px;margin:0 auto;padding:28px 18px 40px;display:grid;gap:20px}h1{font-size:32px;line-height:1.05;margin:0}p{margin:0}h2{font-size:19px;margin:0 0 6px}
+section{border-top:1px solid #2b444c;padding-top:16px;display:grid;gap:10px}
+.bt{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}.bt input{position:absolute;inset:0;opacity:0;font-size:60px;cursor:pointer}.bt:focus-within{outline:3px solid #2aa3bd;outline-offset:2px}
+.er{color:#ff9a90;font-weight:600}.ok{color:#7fe39a;font-weight:600}.s{color:#9db2b8;font-size:15px}a{color:#7fd3e6}label.f{display:grid;gap:6px;font-weight:600}
+#ov{position:fixed;inset:0;display:none;touch-action:none;user-select:none;-webkit-user-select:none}#ov.on{display:block}#lb{position:absolute;inset:0;width:100%;height:100%}
+#tp{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}#tp span{margin-right:auto;background:#10242bd9;border-radius:8px;padding:9px 12px;font-weight:600}
+#cr{position:absolute;left:50%;top:50%;width:64px;height:64px;transform:translate(-50%,-50%);pointer-events:none}
+#bt{position:absolute;left:0;right:0;bottom:0;background:#10242be6;padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:52%;overflow-y:auto;touch-action:pan-y}
+.r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.r p{flex:1 1 180px;font-size:16px;line-height:1.3}.r select{flex:1 1 130px}.r .go{flex:1 1 180px}.w{color:#ffb84d;font-weight:600}
+#dg{flex:0 0 92px;width:92px;height:74px}.d{width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px #fff;flex:none}#bt b{font-size:20px}
+@media(orientation:landscape) and (max-height:560px){#bt{left:auto;width:300px;top:0;max-height:none;align-content:start}#tp{right:300px}}
+</style></head><body>
+<main id="st"><div><h1>Cable live view</h1></div><p>Point the phone at a panel and see the cables where the plan has them.</p>
+<section><h2>This phone</h2><p id="ch">Checking…</p></section>
+<section><h2>Plan</h2><p id="pl">No plan on this phone yet.</p><label class="bt" id="pb"><span id="pt">Open the plan file</span><input id="pf" type="file" accept=".json,application/json"></label><p class="er" id="pe" role="alert"></p><p class="s">You get this file in “Protos cabling”: Camera view, “Save plan for the live view”. It stays on this phone and is not sent anywhere.</p></section>
+<section><h2>Start</h2><label class="f">Panel in front of you<select id="ws" disabled></select></label><p class="s" id="wd" hidden>The size of the doors in the plan is estimated. Where you can, use a window.</p><button class="go" id="go" disabled>Start live view</button><p class="er" id="ge" role="alert"></p><p class="s">The cables are drawn where the plan has them, not where they really are behind the panel. Do not drill or cut by this picture. Watch where you step while you look at the screen.</p></section></main>
+<div id="ov"><canvas id="lb"></canvas><svg id="cr" viewBox="-32 -32 64 64" fill="none"><g stroke="#10242b" stroke-width="6"><circle r="20"/><path d="M-31 0H-7M7 0H31M0-31V-7M0 7V31"/></g><g stroke="#f4dc4a" stroke-width="3"><circle r="20"/><path d="M-31 0H-7M7 0H31M0-31V-7M0 7V31"/></g><circle r="1.6" fill="#fff"/></svg><div id="tp"><span id="tt"></span><button id="ex">Exit</button></div><div id="bt"></div></div>
+<script>
+"use strict";
+const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const i in a) i == 'text' ? e.textContent = a[i] : i.startsWith('on') ? e[i] = a[i] : e.setAttribute(i, a[i]); e.append(...k); return e };
+// ---------- plan file, kept in this browser only
+let PLAN = null;
+const idb = (m, f) => new Promise((r, x) => { const q = indexedDB.open('protos-live', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = () => x(q.error); q.onsuccess = () => { const t = q.result.transaction('kv', m), o = f(t.objectStore('kv')); t.oncomplete = () => { r(o && o.result); q.result.close() }; t.onerror = () => x(t.error) } });
+function readPlan(t) {
+  const j = JSON.parse(t), num = a => Array.isArray(a) && a.every(v => typeof v == 'number' && isFinite(v));
+  if (!j || j.kind != 'cable-live-plan' || j.v != 1 || !Array.isArray(j.win) || !j.win.length || !Array.isArray(j.cab)) throw new Error('kind');
+  if (!j.win.every(w => typeof w.t == 'string' && w.c.length == 4 && w.c.every(p => num(p) && p.length == 3))) throw new Error('win');
+  if (!j.cab.every(c => j.types[c.t] && c.L.every(l => num(l) && l.length % 4 == 0))) throw new Error('cab');
+  if (!j.types.every(t => /^#[0-9a-f]{6}$/i.test(t[1]))) throw new Error('types');
+  return j;
+}
+function usePlan(j) {
+  PLAN = j; const w = $('ws'), old = w.value; w.textContent = '';
+  for (const g of [...new Set(j.win.map(q => q.g))]) { const o = el('optgroup', { label: g }); j.win.forEach((q, i) => { if (q.g == g) o.append(el('option', { value: i, text: q.t })) }); w.append(o) }
+  let l = old; try { l = l || localStorage.getItem('win') } catch (e) { } if (l && j.win[l]) w.value = l; w.disabled = false;
+  $('pl').className = 'ok'; $('pl').textContent = 'Plan of ' + new Date(j.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + ': ' + j.cab.length + ' cables.'; $('pt').textContent = 'Open a newer plan file'; door(); ready();
+}
+const door = () => { $('wd').hidden = !(PLAN && PLAN.win[$('ws').value] && PLAN.win[$('ws').value].d) };
+$('ws').onchange = () => { try { localStorage.setItem('win', $('ws').value) } catch (e) { } door() };
+$('pf').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('pe').textContent = '';
+  let t; try { t = await f.text(); usePlan(readPlan(t)) } catch (x) { $('pe').textContent = 'This is not a plan file for the live view. Save a new one in “Protos cabling” and open that.'; return }
+  try { await idb('readwrite', s => s.put(t, 'plan')); navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => { }) } catch (x) { $('pe').textContent = 'The plan is open, but this browser does not keep it. You will need to open the file again next time.' }
+};
+// ---------- can this phone do it?
+let CAN = false; const ready = () => { $('go').disabled = !(CAN && PLAN) };
+async function check() {
+  const c = $('ch'), no = (t, a) => { c.className = 'er'; c.textContent = t; if (a) c.append(' ', el('a', { href: a[0], text: a[1] })) };
+  if (!window.isSecureContext) return no('The live view only works from an https address. It does not work when you open the file itself.');
+  if (!navigator.xr) return no('This browser has no live view. Open this page in Chrome on an Android phone.');
+  let s = false; try { s = await navigator.xr.isSessionSupported('immersive-ar') } catch (e) { }
+  if (!s) return no('Chrome cannot start the live view on this phone. Install or update “Google Play Services for AR” and open this page again. If the Play Store says that your phone is not compatible, the live view will not work on it.', ['https://play.google.com/store/apps/details?id=com.google.ar.core', 'Open it in the Play Store']);
+  CAN = true; c.className = 'ok'; c.textContent = 'This phone can show the live view.'; ready();
+}
+// ---------- 4x4 matrices, column by column as in WebGL
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++)for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++)s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s } return o };
+const app = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]];
+const dir = (m, d) => [m[0] * d[0] + m[4] * d[1] + m[8] * d[2], m[1] * d[0] + m[5] * d[1] + m[9] * d[2], m[2] * d[0] + m[6] * d[1] + m[10] * d[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = a => { const l = Math.hypot(...a); return a.map(v => v / l) };
+// train (x along, y across, z up) to the phone's space (y up): a turn about the vertical, two very small tilts and a shift
+function place(u) {
+  const [a, tx, tz, X, Y, Z] = u, ca = Math.cos(a), sa = Math.sin(a), B = [[ca, 0, -sa], [-sa, 0, -ca], [0, 1, 0]]; // images of train x, y, z
+  const t = v => { const y1 = v[1] * Math.cos(tx) - v[2] * Math.sin(tx), z1 = v[1] * Math.sin(tx) + v[2] * Math.cos(tx); return [v[0] * Math.cos(tz) - y1 * Math.sin(tz), v[0] * Math.sin(tz) + y1 * Math.cos(tz), z1] };
+  const [i, j, k] = B.map(t); return new Float32Array([...i, 0, ...j, 0, ...k, 0, X, Y, Z, 1]);
+}
+function gauss(A, b) { const n = b.length; for (let i = 0; i < n; i++) { let p = i; for (let j = i + 1; j < n; j++)if (Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j; if (Math.abs(A[p][i]) < 1e-18) return null;[A[i], A[p]] = [A[p], A[i]];[b[i], b[p]] = [b[p], b[i]]; for (let j = i + 1; j < n; j++) { const k = A[j][i] / A[i][i]; for (let c = i; c < n; c++)A[j][c] -= k * A[i][c]; b[j] -= k * b[i] } } for (let i = n - 1; i >= 0; i--) { for (let j = i + 1; j < n; j++)b[i] -= A[i][j] * b[j]; b[i] /= A[i][i] } return b }
+// rays: {o, d} towards the corners P (train, m). Finds where the train is. Returns the matrix and the worst miss in degrees
+function align(P, rays) {
+  const bas = rays.map(r => { const a = nrm(crs(r.d, Math.abs(r.d[1]) < .9 ? [0, 1, 0] : [1, 0, 0])); return [a, crs(r.d, a)] });
+  const res = u => { const M = place(u), o = []; for (let i = 0; i < P.length; i++) { const v = sub(app(M, P[i]), rays[i].o), z = dot(v, rays[i].d); if (z < .1) return null; o.push(dot(v, bas[i][0]) / z / .004, dot(v, bas[i][1]) / z / .004) } o.push(u[1] / .012, u[2] / .012); return o }, sq = r => r.reduce((s, v) => s + v * v, 0);
+  const n = 4, R4 = rays.slice(0, 4), c = [0, 1, 2].map(i => P.slice(0, 4).reduce((s, p) => s + p[i], 0) / n), o = [0, 1, 2].map(i => R4.reduce((s, r) => s + r.o[i], 0) / n), d = nrm([0, 1, 2].map(i => R4.reduce((s, r) => s + r.d[i], 0))), W = Math.hypot(...sub(P[1], P[0])), th = Math.acos(clamp(dot(rays[0].d, rays[1].d), -1, 1)), D = clamp(W / 2 / Math.tan(Math.max(th, .02) / 2), .4, 12), ex = nrm(sub(P[1], P[0]));
+  // seen from the aisle, the window runs from left to right along ex: that is to the right of the line of sight
+  const rt = nrm([-d[2], 0, d[0]]), yaw = Math.atan2(-rt[2] * Math.sign(ex[0]), rt[0] * Math.sign(ex[0])); let best = null;
+  for (const da of [0, .5, -.5]) {
+    let u = [yaw + da, 0, 0, 0, 0, 0]; const q = app(place(u), c); for (let i = 0; i < 3; i++)u[3 + i] = o[i] + d[i] * D - q[i];
+    let r = res(u), l = .01; if (!r) continue; let e = sq(r);
+    for (let it = 0; it < 50; it++) {
+      const J = u.map((_, j) => { const w = u.slice(); w[j] += 1e-5; const z = res(w); return z ? z.map((v, i) => (v - r[i]) / 1e-5) : r.map(() => 0) }), A = J.map(a => J.map(b => a.reduce((s, v, k) => s + v * b[k], 0))), g = J.map(a => -a.reduce((s, v, k) => s + v * r[k], 0)); let ok = false;
+      for (let t = 0; t < 9; t++) { const y = gauss(A.map((a, i) => a.map((v, j) => i == j ? v * (1 + l) + 1e-12 : v)), g.slice()); if (y) { const h = Math.max(1, Math.abs(y[0]) / .3), w = u.map((v, i) => v + y[i] / h), z = res(w), ez = z ? sq(z) : 1e99; if (ez < e) { ok = e - ez > 1e-10; u = w; r = z; e = ez; l = Math.max(l / 5, 1e-9); break } } l *= 6 }
+      if (!ok) break;
+    }
+    if (!best || e < best.e) best = { e, u, r };
+  }
+  if (!best) return null; let deg = 0; for (let i = 0; i < P.length; i++)deg = Math.max(deg, Math.hypot(best.r[2 * i], best.r[2 * i + 1]) * .004 * 57.2958);
+  return { M: place(best.u), deg, u: best.u };
+}
+// ---------- drawing in the camera picture
+const VS = `#version 300 es
+in vec2 q;in vec4 a;in vec4 b;in vec3 col;in vec2 wi;uniform mat4 M;uniform vec2 px;uniform float dz,f,sel,pass;out vec4 c;
+void main(){vec4 A=M*vec4(a.xyz+vec3(0,0,dz*a.w),1),B=M*vec4(b.xyz+vec3(0,0,dz*b.w),1);const float N=.08;c=vec4(0);
+ if(A.w<N&&B.w<N){gl_Position=vec4(2,2,2,1);return;}if(A.w<N)A=mix(A,B,(N-A.w)/(B.w-A.w));else if(B.w<N)B=mix(B,A,(N-B.w)/(A.w-B.w));
+ vec2 s=(B.xy/B.w-A.xy/A.w)*px;float l=length(s);vec2 t=l>1e-4?s/l:vec2(1,0),n=vec2(-t.y,t.x);vec4 P=q.x<0.?A:B;
+ bool on=sel<0.||abs(sel-wi.y)<.5,me=sel>=0.&&on,sp=wi.y<-1.5;float h=max(wi.x*(me?1.7:1.)*f*px.y/P.w*.5,sp?3.:me?2.6:1.3);if(sp)on=sel<0.;
+ if(pass<.5)h+=me?3.:sp?2.2:1.2;float e=sp?(pass<.5?2.2:0.):h*.9;P.xy+=(n*q.y*h+t*q.x*e)/px*P.w;P.z=0.;gl_Position=P;
+ float lum=dot(col,vec3(.3,.59,.11));vec3 k=pass<.5?(me?vec3(.96,.86,.29):sp?vec3(1):lum<.32?vec3(1):vec3(.06,.14,.17)):col;float o=(1.-smoothstep(4.,9.,P.w)*.95)*(on?1.:.22);c=vec4(k*o,o);}`,
+  FS = `#version 300 es
+precision mediump float;in vec4 c;out vec4 o;void main(){o=c;}`;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const S = { on: false, ses: null, gl: null, ref: null, step: 'aim', rays: [], M: null, dz: .065, type: -1, sel: -1, sp: null, cy: [], hist: [], lab: [], lt: 0, hide: false, exact: false, w0: 0, nb: null };
+function glInit(gl) {
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW); const at = (n, k, st, of, dv) => { const l = gl.getAttribLocation(p, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, st, of); gl.vertexAttribDivisor(l, dv) }; at('q', 2, 0, 0, 0);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ib); at('a', 4, 52, 0, 1); at('b', 4, 52, 16, 1); at('col', 3, 52, 32, 1); at('wi', 2, 52, 44, 1); gl.bindVertexArray(null);
+  S.g = { p, vao, ib, n: 0, u: Object.fromEntries(['M', 'px', 'dz', 'f', 'sel', 'pass'].map(n => [n, gl.getUniformLocation(p, n)])) }; fill();
+}
+const shown = c => S.type < 0 || c.t == S.type;
+function fill() {
+  const gl = S.gl, d = [], seg = (l, i, c, w, id) => d.push(l[i] / 1e3, l[i + 1] / 1e3, l[i + 2] / 1e3, l[i + 3] / 100, l[i + 4] / 1e3, l[i + 5] / 1e3, l[i + 6] / 1e3, l[i + 7] / 100, ...c, w, id);
+  for (const l of PLAN.tray) for (let i = 0; i < l.length - 4; i += 4)seg(l, i, [.91, .94, .95], .004, -1);
+  PLAN.cab.forEach((c, k) => { if (shown(c)) { const h = hex(PLAN.types[c.t][1]); for (const l of c.L) for (let i = 0; i < l.length - 4; i += 4)seg(l, i, h, .009, k) } });
+  for (const s of PLAN.sp) if (S.type < 0 || s.k.some(k => shown(PLAN.cab[k]))) { const [x, y, z, w] = s.p; seg([x - 55, y, z, w, x + 55, y, z, w], 0, s.ok ? [.08, .76, .24] : [.82, .08, .1], .11, -2); if (s.ok) seg([x - 40, y, z, w, x + 40, y, z, w], 0, [.82, .08, .1], .08, -2) }
+  S.g.n = d.length / 13; gl.bindBuffer(gl.ARRAY_BUFFER, S.g.ib); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); S.lt = 0;
+}
+// points along each cable where a number can stand, every 35 cm
+function marks() { PLAN.cab.forEach(c => { c.A = []; for (const l of c.L) for (let i = 0; i < l.length - 4; i += 4) { const a = l.slice(i, i + 4), b = l.slice(i + 4, i + 8), n = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); for (let t = Math.min(90, n / 2); t < n; t += 350)c.A.push(a.map((v, j) => v + (b[j] - v) * t / n)) } }) }
+const P3 = p => [p[0] / 1e3, p[1] / 1e3, p[2] / 1e3 + S.dz * p[3] / 100];
+const scr = (p, W, H) => { const c = app(S.VP, P3(p)); return c[3] > .15 ? [(c[0] / c[3] + 1) * W / 2, (1 - c[1] / c[3]) * H / 2, c[3]] : null };
+function labels(t) {
+  const cv = $('lb'), W = cv.clientWidth, H = cv.clientHeight, dp = Math.min(devicePixelRatio || 1, 2), g = cv.getContext('2d'); if (cv.width != Math.round(W * dp) || cv.height != Math.round(H * dp)) { cv.width = Math.round(W * dp); cv.height = Math.round(H * dp); S.lt = 0 } g.setTransform(dp, 0, 0, dp, 0, 0); g.clearRect(0, 0, W, H); if (!S.VP || S.hide) return; g.font = '600 14px system-ui,Roboto,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (S.step == 'see' && t - S.lt > 450) {
+    S.lt = t; const U = [], N = [], old = new Map(S.lab.map(l => [l.key, l.p])), bt = $('bt').getBoundingClientRect(), tp = $('tp').getBoundingClientRect(), land = bt.top < 10, X1 = land ? W - bt.width : W, Y1 = land ? H : bt.top, put = (key, txt, p, dy, o) => { const q = scr(p, W, H); if (!q || q[2] > (o.sp ? 4.5 : 3.8)) return false; const w = g.measureText(txt).width + 12, r = [q[0] - w / 2, q[1] + dy - 11, q[0] + w / 2, q[1] + dy + 11]; if (r[0] < 4 || r[2] > X1 - 4 || r[1] < tp.bottom || r[3] > Y1 - 2 || U.some(a => r[0] < a[2] + 3 && r[2] > a[0] - 3 && r[1] < a[3] + 3 && r[3] > a[1] - 3)) return false; U.push(r); N.push({ key, txt, p, dy, w, ...o }); return true };
+    const cab = k => { const c = PLAN.cab[k], key = 'c' + k, o = { c: k, col: PLAN.types[c.t][1] }; if (old.has(key) && put(key, c.n, old.get(key), 0, o)) return; const n = c.A.length; for (let i = 0; i < n; i++)if (put(key, c.n, c.A[(i * 7 + k * 3) % n], 0, o)) return };
+    if (S.sel >= 0) cab(S.sel); PLAN.sp.forEach((s, i) => { if ((S.type < 0 || s.k.some(k => shown(PLAN.cab[k]))) && (S.sel < 0 || s.k.includes(S.sel))) { const q = scr(s.p, W, H); if (q) { const h = 55e-3 * S.fy * H / 2 / q[2] + 13; put('s' + i, s.c, s.p, -h, { sp: s, ok: s.ok }) || put('s' + i, s.c, s.p, h, { sp: s, ok: s.ok }) } } }); if (S.sel < 0) PLAN.cab.forEach((c, k) => { if (shown(c) && N.length < 60) cab(k) }); S.lab = N;
+  }
+  if (S.step == 'see') for (const l of S.lab) { const q = scr(l.p, W, H); if (!q) { l.r = null; continue } const x = q[0] - l.w / 2, y = q[1] + l.dy - 10, me = l.c === S.sel; g.fillStyle = l.sp ? '#d0141a' : me ? '#f4dc4a' : '#fff'; g.strokeStyle = l.sp ? l.ok ? '#14c23c' : '#fff' : l.col; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, l.w, 20, 4); g.fill(); g.stroke(); g.fillStyle = l.sp ? '#fff' : '#10242b'; g.fillText(l.txt, q[0], y + 10.5); l.r = [x, y, x + l.w, y + 20] }
+  // outline of the window that was used, as proof of the fit
+  if (S.step == 'see' && t < S.till) { const Q = PLAN.win[S.w0].c.map(p => scr([...p, 0], W, H)); if (Q.every(Boolean)) for (const [c, w] of [['#10242b', 6], ['#f4dc4a', 3]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); Q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.stroke() } }
+}
+// the middle of a rounded corner lies a little inside the point where the edges would meet
+const corners = w => { const c = w.c, k = (w.r || 0) * .2929, x = Math.sign(c[1][0] - c[0][0]) * k; return [[c[0][0] + x, c[0][1], c[0][2] - k], [c[1][0] - x, c[1][1], c[1][2] - k], [c[2][0] - x, c[2][1], c[2][2] + k], [c[3][0] + x, c[3][1], c[3][2] + k]].map(p => p.map(v => v / 1e3)) };
+// next windows along the same wall, to the left and to the right as seen from the aisle
+function besides() { const w = PLAN.win[S.w0], m = c => c.c.reduce((s, p) => s + p[0], 0) / 4, g = Math.sign(w.c[1][0] - w.c[0][0]), o = {}; PLAN.win.forEach((q, i) => { if (q.d || Math.sign(q.c[0][1]) != Math.sign(w.c[0][1]) || i == S.w0) return; const d = (m(q) - m(w)) * g, k = d > 0 ? 'right' : 'left', a = Math.abs(d); if (a < 4200 && Math.abs(q.c[0][2] - w.c[0][2]) < 400 && (!o[k] || a < o[k].a)) o[k] = { i, a, k } }); return o }
+const DIAG = ['top left', 'top right', 'bottom right', 'bottom left'];
+function aimed(t) { // corners already set, drawn along their own line of sight
+  const cv = $('lb'), W = cv.clientWidth, H = cv.clientHeight, g = cv.getContext('2d'); for (const r of S.rays) { const c = app(S.PV, [r.o[0] + r.d[0] * 2, r.o[1] + r.d[1] * 2, r.o[2] + r.d[2] * 2]); if (c[3] < .1) continue; const x = (c[0] / c[3] + 1) * W / 2, y = (1 - c[1] / c[3]) * H / 2; for (const [k, w] of [['#10242b', 7], ['#14c23c', 4]]) { g.strokeStyle = k; g.lineWidth = w; g.beginPath(); g.arc(x, y, 12, 0, 7); g.stroke() } }
+}
+function frame(t, fr) {
+  if (!S.ses) return; S.ses.requestAnimationFrame(frame); const gl = S.gl, ly = S.ses.renderState.baseLayer, ps = fr.getViewerPose(S.ref); gl.bindFramebuffer(gl.FRAMEBUFFER, ly.framebuffer); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const lost = !ps || ps.emulatedPosition; if (lost != S.lost) { S.lost = lost; bar() } if (!ps) { S.VP = null; S.hist = []; labels(t); return }
+  const v = ps.views[0], vp = ly.getViewport(v), pm = v.projectionMatrix, T = v.transform.matrix; S.PV = mul(pm, v.transform.inverse.matrix); S.fy = pm[5]; S.cam = [T[12], T[13], T[14]];
+  // line of sight through the middle of the screen, over the last frames
+  S.hist.push({ t, o: S.cam, d: nrm(dir(T, [pm[8] / pm[0], pm[9] / pm[5], -1])) }); while (S.hist.length && t - S.hist[0].t > 260) S.hist.shift();
+  if (S.M) {
+    S.VP = mul(S.PV, S.M); if (S.step != 'aim' && !S.hide) { gl.viewport(vp.x, vp.y, vp.width, vp.height); gl.useProgram(S.g.p); gl.bindVertexArray(S.g.vao); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const u = S.g.u; gl.uniformMatrix4fv(u.M, false, S.VP); gl.uniform2f(u.px, vp.width / 2, vp.height / 2); gl.uniform1f(u.dz, S.dz); gl.uniform1f(u.f, pm[5]); gl.uniform1f(u.sel, S.sel); for (const p of [0, 1]) { gl.uniform1f(u.pass, p); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.g.n) } gl.bindVertexArray(null) }
+  } else S.VP = null;
+  labels(t); if (S.step != 'see') aimed(t);
+}
+// ---------- controls over the camera picture
+const B = (t, f, a = {}) => el('button', { text: t, onclick: f, ...a });
+function diagram(i) { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), m = (t, a) => { const e = document.createElementNS(n, t); for (const k in a) e.setAttribute(k, a[k]); s.append(e) }; s.id = 'dg'; s.setAttribute('viewBox', '0 0 92 74'); s.setAttribute('aria-hidden', 'true'); const d = PLAN.win[S.w].d, x0 = d ? 28 : 14, x1 = d ? 64 : 78; m('rect', { x: x0, y: 14, width: x1 - x0, height: 46, rx: d ? 0 : 5, fill: '#35555f', stroke: '#c9d6da', 'stroke-width': 4 });[[x0, 14], [x1, 14], [x1, 60], [x0, 60]].forEach(([x, y], k) => { if (k <= i) m('circle', { cx: x, cy: y, r: k == i ? 10 : 6, fill: k == i ? '#f4dc4a' : '#14c23c', stroke: '#10242b', 'stroke-width': 2 }) }); return s }
+function bar() {
+  const b = $('bt'); b.textContent = ''; const w = PLAN.win[S.w]; $('tt').textContent = w.t; $('cr').style.display = S.step == 'see' ? 'none' : '';
+  if (S.lost) b.append(el('p', { class: 'w', text: 'The phone has lost its place. Move it slowly and point it at something with detail, such as the edge of a window or a seat.' }));
+  if (S.step == 'aim') { const i = S.rays.length; b.append(el('div', { class: 'r' }, diagram(i), el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Stand about 2 metres away. Put the cross on the ' + DIAG[i] + ' corner of the ' + (w.d ? 'door opening' : 'black window frame, on its outer edge, in the middle of the curve') + '. Hold still and press the button.' }))); b.append(el('div', { class: 'r' }, B('Set corner ' + (i + 1) + ' of 4', setCorner, { class: 'go', ...(S.lost ? { disabled: '' } : {}) }), B('Undo', () => { S.msg = ''; S.rays.pop(); bar() }, i ? {} : { disabled: '' })), pick()); return }
+  if (S.step == 'more') { const i = S.rays.length - 4, q = PLAN.win[S.nb.i], o = besides()[S.nb.k == 'left' ? 'right' : 'left']; b.append(el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Now use ' + q.t + ', the next window to the ' + S.nb.k + '. Put the cross on its ' + (i ? 'bottom ' : 'top ') + S.nb.k + ' corner, the one furthest away from you, hold still and press the button. You can stay where you are.' }), el('div', { class: 'r' }, B('Set far corner ' + (i + 1) + ' of 2', setCorner, { class: 'go', ...(S.lost ? { disabled: '' } : {}) }), ...(o ? [B('Use the window to the ' + o.k, () => { S.nb = o; S.rays.length = 4; S.msg = ''; bar() })] : []), B('Cancel', () => { S.rays.length = 4; S.step = 'see'; S.msg = ''; bar() }))); return }
+  const c = S.sel >= 0 && PLAN.cab[S.sel], s = S.sp, close = () => B('✕', () => { S.sel = -1; S.sp = null; S.lt = 0; bar() }, { 'aria-label': 'Close' });
+  if (s) { const r = el('div', { class: 'r' }); for (const k of s.k) r.append(B(PLAN.cab[k].n, () => { S.sp = null; S.sel = k; S.cy = []; S.lt = 0; bar() })); b.append(el('div', { class: 'r' }, el('b', { text: 'Splitter ' + s.c }), el('p', { text: s.ok ? 'Location checked' : '' }), close()), r); return }
+  if (c) { const d = el('span', { class: 'd' }); d.style.background = PLAN.types[c.t][1]; b.append(el('div', { class: 'r' }, d, el('b', { text: c.n }), el('p', { text: c.u }), close()), el('p', { class: 's', text: c.f + ' → ' + c.o + '. ' + PLAN.types[c.t][0] })); if (S.cy.length > 1) b.append(el('div', { class: 'r' }, B('Next cable here', () => { S.sel = S.cy[(S.cy.indexOf(S.sel) + 1) % S.cy.length]; S.lt = 0; bar() }))); return }
+  const ts = el('select', { 'aria-label': 'Cable type to show', onchange: e => { S.type = +e.target.value; fill() } }, el('option', { value: -1, text: 'All cable types' }), ...PLAN.types.map((t, i) => el('option', { value: i, text: t[0] }))); ts.value = S.type;
+  const nb = besides(), more = !S.exact && !PLAN.win[S.w0].d && (nb.left || nb.right);
+  b.append(el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Aligned on ' + PLAN.win[S.w0].t + '. ' + (S.exact ? 'Align again after two or three panels, or when the cables leave the tray.' : 'Good for this panel only. For the panels beside it, choose “More exact”.') }), el('div', { class: 'r' }, ts, B(S.hide ? 'Show cables' : 'Hide cables', () => { S.hide = !S.hide; bar() }), B('Align again', again, more ? {} : { class: 'go' }), ...(more ? [B('More exact', () => { S.nb = nb.left && nb.right ? (nb.left.a < nb.right.a ? nb.left : nb.right) : nb.left || nb.right; S.msg = ''; S.step = 'more'; bar() }, { class: 'go' })] : [])), el('div', { class: 'r' }, B('Lower', () => { S.dz -= .01; bar() }), B('Higher', () => { S.dz += .01; bar() }), el('p', { class: 's', text: 'Moves the cables up or down by 1 cm. Now ' + (S.dz >= 0 ? '+' : '') + Math.round(S.dz * 100) + ' cm on the plan.' })));
+}
+const pick = () => { const s = el('select', { 'aria-label': 'Panel in front of you', onchange: e => { S.w = +e.target.value; S.rays = []; S.msg = ''; $('ws').value = S.w; bar() } }); PLAN.win.forEach((w, i) => s.append(el('option', { value: i, text: w.t }))); s.value = S.w; return el('label', { class: 'r' }, el('span', { text: 'Panel' }), s) };
+function setCorner() {
+  const h = S.hist; if (h.length < 3) return; const o = [0, 1, 2].map(i => h.reduce((s, q) => s + q.o[i], 0) / h.length), d = nrm([0, 1, 2].map(i => h.reduce((s, q) => s + q.d[i], 0)));
+  if (Math.max(...h.map(q => Math.acos(clamp(dot(q.d, d), -1, 1)))) > .012) { S.msg = 'The phone was moving.'; bar(); return } S.msg = ''; S.rays.push({ o, d }); 
+  if (S.step == 'more') { if (S.rays.length < 6) { bar(); return } const q = corners(PLAN.win[S.nb.i]), P = [...corners(PLAN.win[S.w0]), ...(S.nb.k == 'right' ? [q[1], q[2]] : [q[0], q[3]])], r = align(P, S.rays); if (!r || r.deg > 1.2) { S.rays.length = 4; S.msg = 'These corners do not fit. Nothing was changed.'; bar(); return } S.M = r.M; S.deg = r.deg; S.exact = true; S.step = 'see'; S.lt = 0; S.till = performance.now() + 6000; bar(); return }
+  if (S.rays.length < 4) { bar(); return }
+  const P = corners(PLAN.win[S.w]), r = align(P, S.rays); if (!r || r.deg > 1.2) { S.rays = []; S.msg = 'These four corners do not match the size of this ' + (PLAN.win[S.w].d ? 'door' : 'window') + '. Check the panel below and start again.'; bar(); return }
+  S.M = r.M; S.deg = r.deg; S.w0 = S.w; S.exact = false; S.step = 'see'; S.lt = 0; S.till = performance.now() + 6000; S.sel = -1; S.sp = null; bar();
+}
+function again() { // offer the window that is nearest to where the phone points
+  if (S.M && S.hist.length) { const h = S.hist[S.hist.length - 1]; let b = 1e9; PLAN.win.forEach((w, i) => { const c = [0, 1, 2].map(k => w.c.reduce((s, p) => s + p[k], 0) / 4e3), v = sub(app(S.M, c), h.o), z = dot(v, h.d); if (z > .3) { const e = Math.hypot(...v) * (1 + 4 * Math.acos(clamp(z / Math.hypot(...v), -1, 1))); if (e < b) { b = e; S.w = i } } }) }
+  S.step = 'aim'; S.rays = []; S.msg = ''; S.sel = -1; S.sp = null; bar();
+}
+function tap(x, y) {
+  if (S.step != 'see' || !S.VP || S.hide) return; const W = $('lb').clientWidth, H = $('lb').clientHeight, l = S.lab.find(l => l.r && x > l.r[0] - 5 && x < l.r[2] + 5 && y > l.r[1] - 6 && y < l.r[3] + 6);
+  let sp = l && l.sp; if (!l) for (const s of PLAN.sp) { const q = scr(s.p, W, H); if (q && q[2] < 6 && Math.max(Math.abs(q[0] - x), Math.abs(q[1] - y)) < 55e-3 * S.fy * H / 2 / q[2] + 6) sp = s } if (sp) { S.sp = sp; S.sel = -1; S.lt = 0; bar(); return }
+  const D = []; PLAN.cab.forEach((c, k) => { if (!shown(c)) return; let m = 1e9; for (const L of c.L) for (let i = 0; i < L.length - 4; i += 4) { let a = app(S.VP, P3(L.slice(i, i + 4))), b = app(S.VP, P3(L.slice(i + 4, i + 8))); if (a[3] < .15 && b[3] < .15) continue; if (a[3] < .15) { const u = (.15 - a[3]) / (b[3] - a[3]); a = a.map((v, j) => v + (b[j] - v) * u) } else if (b[3] < .15) { const u = (.15 - b[3]) / (a[3] - b[3]); b = b.map((v, j) => v + (a[j] - v) * u) } if (Math.min(a[3], b[3]) > 8) continue; const p = [(a[0] / a[3] + 1) * W / 2, (1 - a[1] / a[3]) * H / 2], q = [(b[0] / b[3] + 1) * W / 2, (1 - b[1] / b[3]) * H / 2], dx = q[0] - p[0], dy = q[1] - p[1], u = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); m = Math.min(m, Math.hypot(p[0] + dx * u - x, p[1] + dy * u - y)) } if (m < 22) D.push([m, k]) });
+  D.sort((a, b) => a[0] - b[0]); S.cy = D.map(d => d[1]); S.sp = null; S.sel = l && l.c != null ? l.c : S.cy.length ? S.cy[0] : -1; if (S.sel >= 0 && !S.cy.includes(S.sel)) S.cy.unshift(S.sel); S.lt = 0; bar();
+}
+$('lb').addEventListener('pointerup', e => { const r = $('lb').getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top) });
+$('ex').onclick = () => S.ses && S.ses.end();
+$('go').onclick = async () => {
+  $('ge').textContent = ''; $('go').disabled = true; let ses;
+  try { ses = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'dom-overlay'], domOverlay: { root: $('ov') } }) } catch (e) { $('ge').textContent = e && e.name == 'NotAllowedError' ? 'Chrome was not allowed to use the camera for this page. Press Start again and choose Allow.' : 'The live view could not start (' + (e && e.name || 'error') + '). Close other apps that use the camera and try again.'; ready(); return }
+  try {
+    const cv = document.createElement('canvas'), gl = S.cv && S.gl && !S.gl.isContextLost() ? S.gl : cv.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: true }); if (!gl) throw new Error('WebGL 2'); if (gl.makeXRCompatible) await gl.makeXRCompatible(); S.cv = gl.canvas; S.gl = gl;
+    Object.assign(S, { ses, step: 'aim', rays: [], M: null, VP: null, hist: [], lab: [], lost: false, sel: -1, sp: null, type: -1, hide: false, msg: '', w: +$('ws').value, dz: (PLAN.dz || 0) / 1e3 }); marks(); glInit(gl); ses.updateRenderState({ baseLayer: new XRWebGLLayer(ses, gl) }); S.ref = await ses.requestReferenceSpace('local');
+    S.ref.addEventListener('reset', () => { S.M = null; S.step = 'aim'; S.rays = []; S.msg = 'The phone lost its place and started again.'; bar() });
+    ses.addEventListener('end', () => { S.ses = null; S.M = null; $('ov').classList.remove('on'); $('st').hidden = false; ready() }); $('ov').classList.add('on'); $('st').hidden = true; bar(); ses.requestAnimationFrame(frame);
+  } catch (e) { $('ge').textContent = 'The live view could not start (' + (e.message || e) + ').'; ses.end().catch(() => { }); ready() }
+};
+(async () => { check(); try { const t = await idb('readonly', s => s.get('plan')); if (t && !PLAN) usePlan(readPlan(t)) } catch (e) { } if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { }) })();
+</script></body></html>
