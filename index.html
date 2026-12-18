@@ -13,7 +13,7 @@ section{border-top:1px solid #2b444c;padding-top:16px;display:grid;gap:10px}
 .bt{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}.bt input{position:absolute;inset:0;opacity:0;font-size:60px;cursor:pointer}.bt:focus-within{outline:3px solid #2aa3bd;outline-offset:2px}
 .er{color:#ff9a90;font-weight:600}.ok{color:#7fe39a;font-weight:600}.s{color:#9db2b8;font-size:15px}a{color:#7fd3e6}label.f{display:grid;gap:6px;font-weight:600}
 #ov{position:fixed;inset:0;display:none;touch-action:none;user-select:none;-webkit-user-select:none}#ov.on{display:block}#lb{position:absolute;inset:0;width:100%;height:100%}
-#tp{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}#tp span{margin-right:auto;background:#10242bd9;border-radius:8px;padding:9px 12px;font-weight:600}
+#vd,#gc{position:absolute;inset:0;width:100%;height:100%}#vd{right:auto;bottom:auto}#ov.cam{background:#000}#tp{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}#tp span{margin-right:auto;background:#10242bd9;border-radius:8px;padding:9px 12px;font-weight:600}
 #cr{position:absolute;left:50%;top:50%;width:64px;height:64px;transform:translate(-50%,-50%);pointer-events:none}
 #bt{position:absolute;left:0;right:0;bottom:0;background:#10242be6;padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:52%;overflow-y:auto;touch-action:pan-y}
 .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.r p{flex:1 1 180px;font-size:16px;line-height:1.3}.r select{flex:1 1 130px}.r .go{flex:1 1 180px}.w{color:#ffb84d;font-weight:600}
@@ -21,7 +21,7 @@ section{border-top:1px solid #2b444c;padding-top:16px;display:grid;gap:10px}
 @media(orientation:landscape) and (max-height:560px){#bt{left:auto;width:300px;top:0;max-height:none;align-content:start}#tp{right:300px}}
 </style></head><body>
 <main id="st"><div><h1>Cable live view</h1></div><p>Point the phone at a panel and see the cables where the plan has them.</p>
-<section><h2>This phone</h2><p id="ch">Checking…</p></section>
+<section><h2>This phone</h2><p id="ch">Checking…</p><p class="s" id="cs" hidden>It needs light, and part of a window in the picture. Keep the phone about 1.5 to 2.5 metres from the wall.</p><button id="rx" hidden>Try Google’s AR service again</button></section>
 <section><h2>Plan</h2><p id="pl">No plan on this phone yet.</p><label class="bt" id="pb"><span id="pt">Open the plan file</span><input id="pf" type="file" accept=".json,application/json"></label><p class="er" id="pe" role="alert"></p><p class="s">You get this file in “Protos cabling”: Camera view, “Save plan for the live view”. It stays on this phone and is not sent anywhere.</p></section>
 <section><h2>Start</h2><label class="f">Panel in front of you<select id="ws" disabled></select></label><p class="s" id="wd" hidden>The size of the doors in the plan is estimated. Where you can, use a window.</p><button class="go" id="go" disabled>Start live view</button><p class="er" id="ge" role="alert"></p><p class="s">The cables are drawn where the plan has them, not where they really are behind the panel. Do not drill or cut by this picture. Watch where you step while you look at the screen.</p></section></main>
 <div id="ov"><canvas id="lb"></canvas><svg id="cr" viewBox="-32 -32 64 64" fill="none"><g stroke="#10242b" stroke-width="6"><circle r="20"/><path d="M-31 0H-7M7 0H31M0-31V-7M0 7V31"/></g><g stroke="#f4dc4a" stroke-width="3"><circle r="20"/><path d="M-31 0H-7M7 0H31M0-31V-7M0 7V31"/></g><circle r="1.6" fill="#fff"/></svg><div id="tp"><span id="tt"></span><button id="ex">Exit</button></div><div id="bt"></div></div>
@@ -54,14 +54,13 @@ $('pf').onchange = async e => {
   try { await idb('readwrite', s => s.put(t, 'plan')); navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => { }) } catch (x) { $('pe').textContent = 'The plan is open, but this browser does not keep it. You will need to open the file again next time.' }
 };
 // ---------- can this phone do it?
-let CAN = false; const ready = () => { $('go').disabled = !(CAN && PLAN) };
+let CAN = false, XR = false; const ready = () => { $('go').disabled = !(CAN && PLAN) };
+function mode() { const c = $('ch'); c.className = 'ok'; c.textContent = XR ? 'The live view tries Google’s AR service first. If this phone does not have it, it uses the ordinary camera.' : 'The live view uses the ordinary camera and follows the black window frames.'; $('cs').hidden = XR; $('rx').hidden = !(!XR && navigator.xr && CAN) }
 async function check() {
-  const c = $('ch'), no = (t, a) => { c.className = 'er'; c.textContent = t; if (a) c.append(' ', el('a', { href: a[0], text: a[1] })) };
+  const c = $('ch'), no = t => { c.className = 'er'; c.textContent = t };
   if (!window.isSecureContext) return no('The live view only works from an https address. It does not work when you open the file itself.');
-  if (!navigator.xr) return no('This browser has no live view. Open this page in Chrome on an Android phone.');
-  let s = false; try { s = await navigator.xr.isSessionSupported('immersive-ar') } catch (e) { }
-  if (!s) return no('Chrome cannot start the live view on this phone. Install or update “Google Play Services for AR” and open this page again. If the Play Store says that your phone is not compatible, the live view will not work on it.', ['https://play.google.com/store/apps/details?id=com.google.ar.core', 'Open it in the Play Store']);
-  CAN = true; c.className = 'ok'; c.textContent = 'This phone can show the live view.'; ready();
+  let bad = false; try { bad = localStorage.getItem('noxr') == '1' } catch (e) { } if (navigator.xr && !bad) try { XR = await navigator.xr.isSessionSupported('immersive-ar') } catch (e) { }
+  if (!XR && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return no('This browser gives no camera to web pages. Open this page in Chrome.'); CAN = true; mode(); ready();
 }
 // ---------- 4x4 matrices, column by column as in WebGL
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++)for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++)s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s } return o };
@@ -107,7 +106,7 @@ void main(){vec4 A=M*vec4(a.xyz+vec3(0,0,dz*a.w),1),B=M*vec4(b.xyz+vec3(0,0,dz*b
   FS = `#version 300 es
 precision mediump float;in vec4 c;out vec4 o;void main(){o=c;}`;
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-const S = { on: false, ses: null, gl: null, ref: null, step: 'aim', rays: [], M: null, dz: .065, type: -1, sel: -1, sp: null, cy: [], hist: [], lab: [], lt: 0, hide: false, exact: false, w0: 0, nb: null };
+const S = { mode: '', on: false, ses: null, gl: null, ref: null, step: 'aim', rays: [], M: null, dz: .065, type: -1, sel: -1, sp: null, cy: [], hist: [], lab: [], lt: 0, hide: false, exact: false, w0: 0, nb: null };
 function glInit(gl) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW); const at = (n, k, st, of, dv) => { const l = gl.getAttribLocation(p, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, st, of); gl.vertexAttribDivisor(l, dv) }; at('q', 2, 0, 0, 0);
@@ -156,22 +155,172 @@ function frame(t, fr) {
   } else S.VP = null;
   labels(t); if (S.step != 'see') aimed(t);
 }
+// ---------- following the wall with the ordinary camera: the black window frames have known sizes and places, so their outer edges give the position of the phone.
+// Frame of the wall: x to the right as seen from the aisle, y down, z into the wall, metres. Camera: x right, y down, z forward, pixels of the small grey picture.
+const TRK = (() => {
+  const R0 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const exp3 = w => { const a = Math.hypot(w[0], w[1], w[2]); if (a < 1e-12) return R0; const x = w[0] / a, y = w[1] / a, z = w[2] / a, c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c] };
+  const m3 = (a, b) => { const o = new Array(9); for (let i = 0; i < 3; i++)for (let j = 0; j < 3; j++)o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return o };
+  const ortho = R => { const n = v => { const l = Math.hypot(...v); return v.map(a => a / l) }, a = n(R.slice(0, 3)), d = a[0] * R[3] + a[1] * R[4] + a[2] * R[5], b = n([R[3] - d * a[0], R[4] - d * a[1], R[5] - d * a[2]]); return [...a, ...b, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] };
+  const cam = (p, x, y, z = 0) => { const R = p.R, t = p.t; return [R[0] * x + R[1] * y + R[2] * z + t[0], R[3] * x + R[4] * y + R[5] * z + t[1], R[6] * x + R[7] * y + R[8] * z + t[2]] };
+  const solve = (A, b, n) => { for (let i = 0; i < n; i++) { let p = i; for (let j = i + 1; j < n; j++)if (Math.abs(A[j * n + i]) > Math.abs(A[p * n + i])) p = j; if (Math.abs(A[p * n + i]) < 1e-14) return null; if (p != i) { for (let c = 0; c < n; c++) { const t = A[i * n + c]; A[i * n + c] = A[p * n + c]; A[p * n + c] = t } const t = b[i]; b[i] = b[p]; b[p] = t } for (let j = i + 1; j < n; j++) { const k = A[j * n + i] / A[i * n + i]; if (k) { for (let c = i; c < n; c++)A[j * n + c] -= k * A[i * n + c]; b[j] -= k * b[i] } } } for (let i = n - 1; i >= 0; i--) { for (let j = i + 1; j < n; j++)b[i] -= A[i * n + j] * b[j]; b[i] /= A[i * n + i] } return b };
+  // picture at full, half and quarter size
+  const half = (a, w, h) => { const W = w >> 1, H = h >> 1, o = new Uint8Array(W * H); for (let y = 0, i = 0; y < H; y++)for (let x = 0, k = 2 * y * w; x < W; x++, i++, k += 2)o[i] = (a[k] + a[k + 1] + a[k + w] + a[k + w + 1] + 2) >> 2; return { a: o, w: W, h: H } };
+  const pyr = (a, w, h) => { const p = [{ a, w, h }]; for (let i = 0; i < 3; i++)p.push(half(p[i].a, p[i].w, p[i].h)); return p };
+  const bil = (I, x, y) => { const X = x | 0, Y = y | 0, u = x - X, v = y - Y, k = Y * I.w + X, a = I.a; return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + I.w] * (1 - u) + a[k + I.w + 1] * u) * v };
+  function samples(W) { // points on the straight part of each side, with the direction that leaves the window
+    const o = []; W.forEach((w, id) => { const g = .075, n = (a, b) => Math.max(2, Math.round((b - a) / .085)), x0 = w.x - w.W + g, x1 = w.x + w.W - g, y0 = w.y - w.H + g, y1 = w.y + w.H - g; for (let i = 0, k = n(x0, x1); i <= k; i++) { const x = x0 + (x1 - x0) * i / k; o.push([x, w.y - w.H, 0, -1, id, 0], [x, w.y + w.H, 0, 1, id, 2]) } for (let i = 0, k = n(y0, y1); i <= k; i++) { const y = y0 + (y1 - y0) * i / k; o.push([w.x - w.W, y, -1, 0, id, 3], [w.x + w.W, y, 1, 0, id, 1]) } }); return o
+  }
+  class Tracker {
+    constructor(wins, f) { this.W = wins; this.S = samples(wins); this.f0 = Math.log(f); this.p = null; this.prev = null; this.pts = []; this.n = 0 }
+    // looks for the outer edge (light panel outside, black frame inside) along the normal of each sample
+    edges(I, p, r, wide) {
+      const o = [], w = I.w, h = I.h, m = 10, G = new Float32Array(2 * r + 1);
+      for (const s of this.S) {
+        const c = cam(p, s[0], s[1]); if (c[2] < .35 || c[2] > 6) continue; const x = p.f * c[0] / c[2] + p.cx, y = p.f * c[1] / c[2] + p.cy; if (x < m || y < m || x > w - m || y > h - m) continue;
+        const d = cam(p, s[0] + s[2] * .02, s[1] + s[3] * .02); let nx = p.f * d[0] / d[2] + p.cx - x, ny = p.f * d[1] / d[2] + p.cy - y; const tx = cam(p, s[0] - s[3] * .02, s[1] + s[2] * .02); const ex = p.f * tx[0] / tx[2] + p.cx - x, ey = p.f * tx[1] / tx[2] + p.cy - y, el = Math.hypot(ex, ey); if (el < 1e-6) continue; let qx = -ey / el, qy = ex / el; if (qx * nx + qy * ny < 0) { qx = -qx; qy = -qy }
+        let best = 0; const ok = k => { const X = x + qx * k, Y = y + qy * k; return X > 1 && Y > 1 && X < w - 2 && Y < h - 2 }, v = k => bil(I, x + qx * k, y + qy * k);
+        for (let k = -r; k <= r; k++) { G[k + r] = ok(k - 2.5) && ok(k + 2.5) ? (v(k + 1) + v(k + 2.2)) - (v(k - 1) + v(k - 2.2)) : -999; if (G[k + r] > best) best = G[k + r] }
+        const thr = Math.max(26, best * (wide ? .45 : .4)); let K = null, sc = 0;
+        // the rubber is a band, not a line: well inside the edge it must still be dark, and the panel outside still light
+        const band = k => { if (!ok(k - 6.5) || !ok(k + 4.5)) return false; const i = (v(k - 2.5) + v(k - 3.8) + v(k - 5.2)) / 3, o = (v(k + 2) + v(k + 3) + v(k + 4)) / 3; return o - i > 22 && i < o * .68 && Math.max(v(k - 2.5), v(k - 3.8), v(k - 5.2)) < o * .8 };
+        for (let k = r - 1; k > -r; k--) { const g = G[k + r]; if (g < thr || g < G[k + r - 1] || g < G[k + r + 1] || G[k + r - 1] < -900 || G[k + r + 1] < -900) continue; if (!band(k)) continue; if (wide) { K = k; break } const q = g * (1 - .6 * Math.abs(k) / r); if (q > sc) { sc = q; K = k } }
+        if (K == null) { o.push({ s, x, y, qx, qy, e: null }); continue } const a = G[K + r - 1], b = G[K + r], c2 = G[K + r + 1], q = a - 2 * b + c2; o.push({ s, x, y, qx, qy, e: K + (q ? clampT(.5 * (a - c2) / q, -.5, .5) : 0) })
+      } return o
+    }
+    // one weighted step for turn, shift and focal length
+    gn(p, E, P, c, sf) {
+      const n = 7, A = new Float64Array(49), b = new Float64Array(7), J = new Float64Array(7), add = (j, r, w) => { for (let i = 0; i < n; i++) { if (!j[i]) continue; b[i] -= w * j[i] * r; for (let k = 0; k < n; k++)A[i * n + k] += w * j[i] * j[k] } };
+      const row = (q, nx, ny) => { const f = p.f, iz = 1 / q[2], X = q[0] * iz, Y = q[1] * iz, a = f * iz * nx, d = f * iz * ny, e = -f * iz * (X * nx + Y * ny); J[0] = -(d * q[2] - e * q[1]); J[1] = a * q[2] - e * q[0]; J[2] = -(a * q[1] - d * q[0]); J[3] = a; J[4] = d; J[5] = e; J[6] = f * (X * nx + Y * ny); };
+      // turn is applied to the camera coordinates without the shift
+      const rot = (s, z) => { const R = p.R; return [R[0] * s[0] + R[1] * s[1], R[3] * s[0] + R[4] * s[1], R[6] * s[0] + R[7] * s[1]] };
+      const jac = (s, nx, ny) => { const q = cam(p, s[0], s[1]), v = rot(s), f = p.f, iz = 1 / q[2], X = q[0] * iz, Y = q[1] * iz, a = f * iz * nx, d = f * iz * ny, e = -f * iz * (X * nx + Y * ny); J[0] = -d * v[2] + e * v[1]; J[1] = a * v[2] - e * v[0]; J[2] = -a * v[1] + d * v[0]; J[3] = a; J[4] = d; J[5] = e; J[6] = f * (X * nx + Y * ny) };
+      for (const o of E) if (o.e != null) { const q = cam(p, o.s[0], o.s[1]), x = p.f * q[0] / q[2] + p.cx, y = p.f * q[1] / q[2] + p.cy, r = (x - o.x - o.qx * o.e) * o.qx + (y - o.y - o.qy * o.e) * o.qy; o.r = r; const u = r / c; o.w = 1 / (1 + u * u) ** 2; jac(o.s, o.qx, o.qy); add(J, r, o.w) }
+      for (const o of P) { const q = cam(p, o.X, o.Y); if (q[2] < .2) continue; const rx = p.f * q[0] / q[2] + p.cx - o.x, ry = p.f * q[1] / q[2] + p.cy - o.y, u = Math.hypot(rx, ry) / (1.6 * Math.max(1, c / 3)), w = (this.few ? .5 : .06) / (1 + u * u) ** 2; o.r = Math.hypot(rx, ry); jac([o.X, o.Y], 1, 0); add(J, rx, w); jac([o.X, o.Y], 0, 1); add(J, ry, w) }
+      A[48] += 1 / (sf * sf); b[6] -= (Math.log(p.f) - this.f0) / (sf * sf); for (let i = 0; i < 3; i++) { A[i * 8] += .02 * p.f * p.f * 1e-3; A[(i + 3) * 8] += .05 }
+      const y = solve(A, b, n); if (!y || !y.every(isFinite)) return p; const k = Math.min(1, .25 / Math.max(1e-9, Math.hypot(y[0], y[1], y[2])), .4 / Math.max(1e-9, Math.hypot(y[3], y[4], y[5])));
+      return { ...p, R: ortho(m3(exp3([y[0] * k, y[1] * k, y[2] * k]), p.R)), t: [p.t[0] + y[3] * k, p.t[1] + y[4] * k, p.t[2] + y[5] * k], f: p.f * Math.exp(clampT(y[6] * k, -.1, .1)) }
+    }
+    quality(E) { const S = {}; let n = 0, g = 0, s2 = 0; for (const o of E) { const k = o.s[4] + '/' + o.s[5], q = S[k] || (S[k] = [0, 0]); q[0]++; n++; if (o.e != null && Math.abs(o.r) < 1.6) { q[1]++; g++; s2 += o.r * o.r } } const sides = Object.entries(S).filter(([, q]) => q[0] >= 4 && q[1] / q[0] > .55); return { miss: Object.values(S).filter(q => q[0] >= 5 && q[1] / q[0] < .5).length, n, g, rms: g ? Math.sqrt(s2 / g) : 9, sides: sides.length, hv: new Set(sides.map(([k]) => +k.split('/')[1] % 2)).size } }
+    // tries to find window `id` near a pose where it fills the guide; returns the pose or null
+    find(I, guess, id, rad) {
+      const all = this.S; this.S = all.filter(s => s[4] == id); let p = guess, E; for (const [r, c, n, wide] of [[rad, 9, 3, 1], [rad * .6 | 0, 6, 3, 1], [12, 4, 3, 0], [7, 2, 4, 0]]) for (let i = 0; i < n; i++) { E = this.edges(I, p, r, wide); for (let j = 0; j < 2; j++)p = this.gn(p, E, [], c, .12) } E = this.edges(I, p, 6, 0); this.gn(p, E, [], 2, .12); const q = this.quality(E); this.S = all;
+      return q.sides >= 4 && q.g / q.n > .7 && q.rms < .9 && p.t[2] > .5 && p.t[2] < 5 ? { p, q } : { p: null, q }
+    }
+    // the same from several starting sizes and places, a few at each call
+    hunt(I, guess, id) {
+      const g = []; for (const k of [1, .86, 1.17]) for (const dx of [0, -.16, .16]) for (const dy of [0, -.1, .1]) g.push([k, dx, dy]); let last = null;
+      for (let i = 0; i < 5; i++) { const [k, dx, dy] = g[i ? (this.hi = ((this.hi || 0) + 1) % g.length) : 0], z = guess.t[2] * k, r = this.find(I, { ...guess, t: [guess.t[0] + dx * z, guess.t[1] * k + dy * z, z] }, id, 24); if (r.p) return r; if (!i) last = r } return last
+    }
+    // after a stretch without frames the pose may be a few centimetres off: look for the frames around it
+    refind(I) {
+      const D = [[0, 0, 1], [0, .1, 1], [0, -.1, 1], [.1, 0, 1], [-.1, 0, 1], [0, .1, 1.08], [0, -.1, .92], [.1, .1, 1], [-.1, .1, 1], [.1, -.1, 1], [-.1, -.1, 1], [0, .2, 1], [0, -.2, 1], [0, 0, 1.1], [0, 0, .9], [.2, 0, 1], [-.2, 0, 1], [0, .2, 1.1], [0, -.2, .9]], R = this.p.R;
+      for (let i = 0; i < 3; i++) { const [x, y, k] = D[this.ri = ((this.ri ?? -1) + 1) % D.length], t0 = this.p.t; let p = { ...this.p, f: Math.exp(this.f0), t: t0.map((v, j) => v * k + R[j * 3] * x + R[j * 3 + 1] * y) }, E; for (const [r, c, n] of [[22, 8, 3], [12, 4, 3], [7, 2, 3]]) for (let j = 0; j < n; j++) { E = this.edges(I, p, r, 1); p = this.gn(p, E, [], c, .08) } E = this.edges(I, p, 5, 0); this.gn(p, E, [], 1.8, .08); const q = this.quality(E); if (!q.miss && q.n >= 20 && q.g / q.n > .74 && q.sides >= 3 && q.hv == 2 && q.rms < .9 && Math.abs(p.t[2] / t0[2] - 1) < .2 && Math.abs(p.f / Math.exp(this.f0) - 1) < .1 && Math.hypot(...p.t.map((v, j) => v - t0[j])) < .4 && p.R[8] > .5) return { p, q } } return null
+    }
+    start(Y, p) { this.p = { ...p }; this.prev = Y; this.pts = []; this.bad = 0; this.v = [0, 0]; this.grow(Y) }
+    // corners on the wall, outside the glass, to carry over when the frames leave the picture
+    grow(Y) {
+      const I = Y[0], p = this.p, w = I.w, h = I.h, a = I.a, C = 36, used = new Set(this.pts.map(q => (q.x / C | 0) + '_' + (q.y / C | 0))), M = [m => 1]; const R = p.R, t = p.t;
+      for (let gy = 0; gy < h / C; gy++)for (let gx = 0; gx < w / C; gx++) { if (this.pts.length >= 70) return; if (used.has(gx + '_' + gy)) continue; let best = 0, bx = 0, by = 0; for (let y = Math.max(12, gy * C); y < Math.min(h - 13, gy * C + C); y += 3)for (let x = Math.max(12, gx * C); x < Math.min(w - 13, gx * C + C); x += 3) { let xx = 0, yy = 0, xy = 0; for (let j = -4; j <= 4; j += 2)for (let i = -4; i <= 4; i += 2) { const k = (y + j) * w + x + i, u = a[k + 1] - a[k - 1], v = a[k + w] - a[k - w]; xx += u * u; yy += v * v; xy += u * v } const e = (xx + yy - Math.sqrt((xx - yy) ** 2 + 4 * xy * xy)) / 2; if (e > best) { best = e; bx = x; by = y } } if (best < 2600) continue;
+        const X = this.hitPlane(bx, by); if (!X || X[2] > 5 || X[1] < -1.15 || X[1] > .75 || this.W.some(q => Math.abs(X[0] - q.x) < q.W - .0 && Math.abs(X[1] - q.y) < q.H)) continue; this.pts.push({ x: bx, y: by, X: X[0], Y: X[1], bad: 0 }) }
+    }
+    hitPlane(x, y, p = this.p) { const d = [(x - p.cx) / p.f, (y - p.cy) / p.f, 1], R = p.R, t = p.t, dz = R[2] * d[0] + R[5] * d[1] + R[8] * d[2], oz = -(R[2] * t[0] + R[5] * t[1] + R[8] * t[2]); if (Math.abs(dz) < 1e-6) return null; const s = -oz / dz; if (s < .1) return null; const c = [d[0] * s - t[0], d[1] * s - t[1], s - t[2]]; return [R[0] * c[0] + R[3] * c[1] + R[6] * c[2], R[1] * c[0] + R[4] * c[1] + R[7] * c[2], s] }
+    // whole-picture shift between two frames at 1/8 size
+    shift(A, B) { const a = A[3], b = B[3], w = a.w, h = a.h, r = Math.min(9, w >> 2); let best = 1e18, bx = 0, by = 0; const S = new Map(), f = (dx, dy) => { const k = dx + ',' + dy; if (S.has(k)) return S.get(k); let s = 0, n = 0, ma = 0, mb = 0; for (let y = Math.max(0, -dy); y < Math.min(h, h - dy); y += 1)for (let x = Math.max(0, -dx); x < Math.min(w, w - dx); x += 1) { const u = a.a[y * w + x], v = b.a[(y + dy) * w + x + dx]; ma += u; mb += v; s += (u - v) * (u - v); n++ } const d = (ma - mb) / n, q = s / n - d * d; S.set(k, q); return q }; const v = [Math.round(this.v[0] / 8), Math.round(this.v[1] / 8)]; for (let dy = -r; dy <= r; dy += 2)for (let dx = -r; dx <= r; dx += 2) { const q = f(dx, dy); if (q < best) { best = q; bx = dx; by = dy } } for (let k = 0; k < 2; k++) { const X = bx, Y = by; for (let dy = -1; dy <= 1; dy++)for (let dx = -1; dx <= 1; dx++) { const q = f(X + dx, Y + dy); if (q < best) { best = q; bx = X + dx; by = Y + dy } } } const px = (l, m, r2) => { const d = l - 2 * m + r2; return d > 0 ? clampT(.5 * (l - r2) / d, -.5, .5) : 0 }; return [(bx + px(f(bx - 1, by), best, f(bx + 1, by))) * 8, (by + px(f(bx, by - 1), best, f(bx, by + 1))) * 8] }
+    klt(A, B, q, x, y) { // where the patch around q in A is in B, starting from x, y
+      const H = 6; for (let l = 2; l >= 0; l--) { const s = 1 / (1 << l), I = A[l], J = B[l], px = q.x * s, py = q.y * s; let u = x * s, v = y * s; if (px < H + 2 || py < H + 2 || px > I.w - H - 3 || py > I.h - H - 3) { if (l) continue; return null } let a = 0, b = 0, c = 0; const T = [], X = [], Y = []; for (let j = -H; j <= H; j++)for (let i = -H; i <= H; i++) { const gx = (bil(I, px + i + 1, py + j) - bil(I, px + i - 1, py + j)) / 2, gy = (bil(I, px + i, py + j + 1) - bil(I, px + i, py + j - 1)) / 2; T.push(bil(I, px + i, py + j)); X.push(gx); Y.push(gy); a += gx * gx; b += gx * gy; c += gy * gy } const D = a * c - b * b; if (D < 1) return null; const N = T.length, mt = T.reduce((p, q) => p + q, 0) / N; let er = 0;
+        for (let it = 0; it < 8; it++) { if (u < H + 2 || v < H + 2 || u > J.w - H - 3 || v > J.h - H - 3) return null; let ex = 0, ey = 0, k = 0, mj = 0; const V = []; for (let j = -H; j <= H; j++)for (let i = -H; i <= H; i++) { const z = bil(J, u + i, v + j); V.push(z); mj += z } mj /= N; er = 0; for (k = 0; k < N; k++) { const d = T[k] - mt - V[k] + mj; ex += d * X[k]; ey += d * Y[k]; er += Math.abs(d) } const dx = (c * ex - b * ey) / D, dy = (a * ey - b * ex) / D; u += dx; v += dy; if (Math.hypot(dx, dy) < .03) break } if (l == 0 && er / N > 14) return null; x = u / s; y = v / s } return [x, y]
+    }
+    step(Y) {
+      const A = this.prev, B = Y, p0 = this.p, d = this.shift(A, B); this.v = d; let p = { ...p0, R: ortho(m3(exp3([-d[1] / p0.f, d[0] / p0.f, 0]), p0.R)) }; p.t = (r => [r[0] * p0.t[0] + r[1] * p0.t[1] + r[2] * p0.t[2], r[3] * p0.t[0] + r[4] * p0.t[1] + r[5] * p0.t[2], r[6] * p0.t[0] + r[7] * p0.t[1] + r[8] * p0.t[2]])(exp3([-d[1] / p0.f, d[0] / p0.f, 0]));
+      const P = []; for (const q of this.pts) { const z = this.klt(A, B, q, q.x + d[0], q.y + d[1]); if (z) P.push({ ...q, x: z[0], y: z[1] }) }
+      const I = Y[0]; this.few = true; for (let i = 0; i < 4; i++)p = this.gn(p, [], P, 4, .02); // first the points, then the frames
+      let E = []; for (const [r, c, n] of [[16, 5, 2], [9, 2.5, 2], [6, 1.8, 2]]) for (let i = 0; i < n; i++) { E = this.edges(I, p, r, 0); this.few = E.filter(o => o.e != null).length < 24; p = this.gn(p, E, P, c, .08) }
+      E = this.edges(I, p, 5, 0); this.gn(p, E, P, 1.8, .08); const q = this.quality(E); q.pts = P.filter(o => o.r < 2.5).length; q.fix = q.g >= 14 && q.g / q.n > (this.blind > 5 ? .68 : .45) && q.sides >= 2 && q.hv == 2; this.q = q;
+      const sane = p.t.every(isFinite) && Math.abs(p.t[2]) < 8 && p.R[8] > .25 && Math.hypot(p.t[0] - p0.t[0], p.t[1] - p0.t[1], p.t[2] - p0.t[2]) < .8; const good = sane && (q.fix || q.pts >= 10 || (q.g >= 10 && q.pts >= 5)); this.bad = good ? (q.fix ? 0 : this.bad) : this.bad + 1; this.blind = q.fix ? 0 : (this.blind || 0) + 1; if (sane) this.p = p; this.prev = Y;
+      this.pts = P.filter(o => { o.bad = o.r > 3 ? o.bad + 1 : 0; return o.bad < 3 }); if (q.fix) { for (const o of this.pts) { const X = this.hitPlane(o.x, o.y); if (X && o.r < 3) { o.X += (X[0] - o.X) * .05; o.Y += (X[1] - o.Y) * .05 } } if (Math.abs(p.R[8]) < .97) this.f0 += (Math.log(p.f) - this.f0) * .02 } if (++this.n % 3 == 0 && good) this.grow(Y);
+      if (!q.fix && this.blind > 5 && q.n >= 20) { const b = this.refind(I); if (b) { this.p = b.p; this.q = b.q; this.pts = []; this.blind = this.bad = 0; this.grow(Y); return { ok: true, q: { ...b.q, fix: true } } } } return { ok: this.bad < 6, q }
+    }
+  }
+  function clampT(v, a, b) { return v < a ? a : v > b ? b : v }
+  return { Tracker, pyr, cam }
+})();
+// ---------- live view with the ordinary camera, for phones without Google's AR service
+const CAM = { on: false };
+const camWins = i => { const r = PLAN.win[i], c = r.c, g = Math.sign(c[1][0] - c[0][0]), O = [(c[0][0] + c[1][0]) / 2e3, c[0][1] / 1e3, (c[0][2] + c[3][2]) / 2e3], L = []; PLAN.win.forEach((w, k) => { if (w.d || Math.sign(w.c[0][1]) != Math.sign(c[0][1])) return; const q = w.c; L.push({ k, x: ((q[0][0] + q[1][0]) / 2e3 - O[0]) * g, y: O[2] - (q[0][2] + q[3][2]) / 2e3, W: Math.abs(q[1][0] - q[0][0]) / 2e3, H: (q[0][2] - q[3][2]) / 2e3 }) }); return { g, O, L } };
+async function camStart() {
+  const md = navigator.mediaDevices; if (!md || !md.getUserMedia) throw new Error('this browser gives no camera to web pages');
+  const v = el('video', { playsinline: '', muted: '' }); v.muted = true; const st = await md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, resizeMode: { ideal: 'none' } } }); v.srcObject = st; await v.play(); const tk = st.getVideoTracks()[0];
+  try { const c = tk.getCapabilities && tk.getCapabilities(), a = []; if (c && c.zoom && c.zoom.min <= 1 && c.zoom.max >= 1) a.push({ zoom: 1 }); if (c && c.focusMode && c.focusMode.includes('continuous')) a.push({ focusMode: 'continuous' }); if (a.length) await tk.applyConstraints({ advanced: a }) } catch (e) { }
+  const vd = el('canvas', { id: 'vd' }), gc = el('canvas', { id: 'gc' }); $('ov').prepend(vd, gc); const gl = gc.getContext('webgl2', { alpha: true, antialias: true }); if (!gl) throw new Error('WebGL 2');
+  let i = +$('ws').value; if (PLAN.win[i].d) i = nearWin(i); let f = .76; try { f = clamp(+localStorage.getItem('f') || .76, .6, 1.05) } catch (e) { }
+  Object.assign(CAM, { on: true, v, st, vd, g: vd.getContext('2d', { alpha: false }), sm: document.createElement('canvas'), gc, f, tr: null, hold: false, looks: {}, vis: null, seen: 0, hint: false }); CAM.sg = CAM.sm.getContext('2d', { willReadFrequently: true });
+  Object.assign(S, { mode: 'cam', gl, ses: null, step: 'fit', rays: [], M: null, VP: null, hist: [], lab: [], lost: false, sel: -1, sp: null, type: -1, hide: false, msg: '', w: i, w0: i, exact: true, till: 0, dz: (PLAN.dz || 0) / 1e3 }); $('ws').value = i; marks(); glInit(gl); camWall();
+  tk.addEventListener('ended', () => CAM.on && camStop('The camera stopped. Another app may be using it.')); history.pushState({ live: 1 }, ''); $('ov').classList.add('on', 'cam'); $('st').hidden = true; bar(); try { CAM.wl = await navigator.wakeLock.request('screen') } catch (e) { } camNext();
+}
+const nearWin = i => { const c = w => (w.c[0][0] + w.c[1][0]) / 2, a = PLAN.win[i]; let b = -1, d = 1e9; PLAN.win.forEach((w, k) => { if (!w.d && w.g == a.g && Math.abs(c(w) - c(a)) < d) { d = Math.abs(c(w) - c(a)); b = k } }); return b };
+function camWall() { const q = camWins(S.w); CAM.wall = q; CAM.tr = null; CAM.vis = null; S.VP = null }
+function camStop(msg) {
+  if (!CAM.on) return; CAM.on = false; CAM.st.getTracks().forEach(t => t.stop()); try { if (CAM.tr && CAM.tr.p) localStorage.setItem('f', Math.exp(CAM.tr.f0) / CAM.L); } catch (e) { } if (CAM.wl) CAM.wl.release().catch(() => { }); CAM.vd.remove(); CAM.gc.remove(); S.gl = null; S.VP = null; S.mode = ''; $('ov').classList.remove('on', 'cam'); $('st').hidden = false; $('ge').textContent = msg || ''; ready();
+}
+addEventListener('popstate', () => CAM.on && camStop()); document.addEventListener('visibilitychange', () => { if (CAM.on && document.hidden) { CAM.tr && (CAM.tr.p = null); if (S.step == 'see') { S.step = 'fit'; bar() } } });
+const camNext = () => { if (!CAM.on) return; const v = CAM.v; v.requestVideoFrameCallback ? v.requestVideoFrameCallback(t => camFrame(t)) : requestAnimationFrame(t => camFrame(t)) };
+function camFrame(t) {
+  if (!CAM.on) return; camNext(); const v = CAM.v, vw = v.videoWidth, vh = v.videoHeight, W = $('lb').clientWidth, H = $('lb').clientHeight; if (!vw || !W) return;
+  if (!CAM.hold) {
+    const k0 = 360 / Math.min(vw, vh), w = Math.round(vw * k0 / 2) * 2, h = Math.round(vh * k0 / 2) * 2; if (CAM.sm.width != w || CAM.sm.height != h) { CAM.sm.width = w; CAM.sm.height = h; CAM.L = Math.max(w, h); CAM.tr = null; if (S.step == 'see') { S.step = 'fit'; bar() } }
+    const vk = Math.min(1, 1280 / Math.max(vw, vh)), cw = Math.round(vw * vk), ch = Math.round(vh * vk); if (CAM.vd.width != cw || CAM.vd.height != ch) { CAM.vd.width = cw; CAM.vd.height = ch }
+    const cv = cover(w, h, W, H), vs = CAM.vd.style; vs.left = cv.x + 'px'; vs.top = cv.y + 'px'; vs.width = w * cv.k + 'px'; vs.height = h * cv.k + 'px'; CAM.g.drawImage(v, 0, 0, cw, ch); CAM.sg.drawImage(v, 0, 0, w, h); const d = CAM.sg.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h); for (let i = 0, j = 0; i < a.length; i++, j += 4)a[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; const Y = TRK.pyr(a, w, h);
+    if (!CAM.tr) CAM.tr = new TRK.Tracker(CAM.wall.L, CAM.f * CAM.L); const tr = CAM.tr, me = CAM.wall.L.findIndex(q => q.k == S.w);
+    if (S.step == 'fit' || !tr.p) {
+      const r = me < 0 ? null : tr.hunt(Y[0], camGuide(w, h, W, H), me); if (r && r.p) { CAM.seen = CAM.cand && Math.abs(CAM.cand.t[2] - r.p.t[2]) < .15 * r.p.t[2] && Math.hypot(CAM.cand.t[0] - r.p.t[0], CAM.cand.t[1] - r.p.t[1]) < .25 ? CAM.seen + 1 : 1; CAM.cand = r.p; if (CAM.seen >= 2) { const q = sameLook(look(Y[0], r.p, CAM.wall.L[me])); if (q) { const a = CAM.wall.L[me], b = CAM.wall.L.find(z => z.k == q), d = [a.x - b.x, a.y - b.y], R = r.p.R; r.p = { ...r.p, t: r.p.t.map((v, i) => v + R[i * 3] * d[0] + R[i * 3 + 1] * d[1]) }; S.w = q } tr.start(Y, r.p); CAM.vis = null; S.step = 'see'; S.msg = ''; S.w0 = S.w; S.lt = 0; S.till = performance.now() + 3000; if (navigator.vibrate) navigator.vibrate(40); bar() } } else if (CAM.seen) CAM.seen--;
+    } else {
+      const r = tr.step(Y); if (!r.ok) { S.w = S.w0; tr.p = null; S.step = 'fit'; CAM.seen = 0; S.VP = null; S.msg = 'The window was lost.'; bar() } else {
+        const hint = tr.blind > 20; if (hint != CAM.hint) { CAM.hint = hint; bar() } if (tr.n % 8 == 0) { const o = CAM.wall.L.map(q => seenPart(tr.p, q, w, h)), b = o.indexOf(Math.max(...o)); if (o[b] > (o[me] || 0) + .12 || me < 0) { S.w = S.w0 = CAM.wall.L[b].k; $('tt').textContent = PLAN.win[S.w].t; if (S.sel < 0 && !S.sp) bar() } if (r.q.fix && o[b] > .93) { const k = look(Y[0], tr.p, CAM.wall.L[b]); if (k) CAM.looks[CAM.wall.L[b].k] = k } }
+      }
+    }
+  }
+  const tr = CAM.tr; if (S.step == 'see' && tr && tr.p) { CAM.vis = CAM.hold && CAM.vis ? CAM.vis : calm(CAM.vis, tr.p); camView(CAM.vis, W, H) } else S.VP = null;
+  camDraw(W, H); labels(performance.now()); if (S.step == 'fit') guide(W, H);
+}
+// takes the tremble out when the phone is nearly still
+function calm(a, p) { if (!a) return p; const x0 = -(p.R[0] * p.t[0] + p.R[3] * p.t[1] + p.R[6] * p.t[2]), P = [[-.6, -.9], [.6, -.9], [0, .3]].map(([q, y]) => { const x = x0 + q, u = TRK.cam(a, x, y), v = TRK.cam(p, x, y); return Math.hypot(a.f * u[0] / u[2] - p.f * v[0] / v[2], a.f * u[1] / u[2] - p.f * v[1] / v[2]) }), d = Math.max(...P), k = clamp(d / 3, .22, 1); if (!isFinite(d) || k == 1) return p; const R = a.R.map((v, i) => v + (p.R[i] - v) * k), n = v => { const l = Math.hypot(...v); return v.map(q => q / l) }, x = n(R.slice(0, 3)), e = x[0] * R[3] + x[1] * R[4] + x[2] * R[5], y = n([R[3] - e * x[0], R[4] - e * x[1], R[5] - e * x[2]]); return { ...p, R: [...x, ...y, ...crs(x, y)], t: a.t.map((v, i) => v + (p.t[i] - v) * k), f: a.f + (p.f - a.f) * k } }
+// the whole width (or, with the phone on its side, the whole height) of the picture is shown, from the top left; the buttons take the rest
+const cover = (w, h, W, H) => { const land = W > H && H < 561, k = land ? Math.max(H / h, (W - $('bt').offsetWidth) / w) : Math.max(W / w, (H - 190) / h); return { k, x: land ? 0 : (W - w * k) / 2, y: land ? (H - h * k) / 2 : 0 } };
+function camView(p, W, H) { // train coordinates in metres to the screen
+  const w = CAM.sm.width, h = CAM.sm.height, c = cover(w, h, W, H), { g, O } = CAM.wall, R = p.R, A = [[g, 0, 0, -g * O[0]], [0, 0, -1, O[2]], [0, g, 0, -g * O[1]]], C = [0, 1, 2].map(i => [0, 1, 2, 3].map(j => R[i * 3] * A[0][j] + R[i * 3 + 1] * A[1][j] + R[i * 3 + 2] * A[2][j] + (j == 3 ? p.t[i] : 0))), fx = 2 * p.f * c.k / W, fy = 2 * p.f * c.k / H, ox = 2 * (p.cx * c.k + c.x) / W - 1, oy = 1 - 2 * (p.cy * c.k + c.y) / H, M = new Float32Array(16);
+  for (let j = 0; j < 4; j++) { M[j * 4] = fx * C[0][j] + ox * C[2][j]; M[j * 4 + 1] = -fy * C[1][j] + oy * C[2][j]; M[j * 4 + 2] = 0; M[j * 4 + 3] = C[2][j] } S.VP = M; S.fy = fy
+}
+function camDraw(W, H) {
+  const gl = S.gl, c = CAM.gc, dp = Math.min(devicePixelRatio || 1, 2), w = Math.round(W * dp), h = Math.round(H * dp); if (c.width != w || c.height != h) { c.width = w; c.height = h } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (!S.VP || S.hide) return;
+  gl.useProgram(S.g.p); gl.bindVertexArray(S.g.vao); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const u = S.g.u; gl.uniformMatrix4fv(u.M, false, S.VP); gl.uniform2f(u.px, w / 2, h / 2); gl.uniform1f(u.dz, S.dz); gl.uniform1f(u.f, S.fy); gl.uniform1f(u.sel, S.sel); for (const p of [0, 1]) { gl.uniform1f(u.pass, p); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.g.n) } gl.bindVertexArray(null)
+}
+// where the window should stand on the screen before it is followed
+function guideBox(W, H) { const b = $('bt').getBoundingClientRect(), land = W > H && H < 561, X = land ? W - b.width : W, Y = land ? H : b.top, k = cover(CAM.sm.width, CAM.sm.height, W, H).k, w = Math.min(X * .86, (Y - 96) / .74, k * CAM.f * CAM.L * 1.173 / 1.9); return { x: X / 2, y: Math.max(76 + w * .357, Math.min(Y - w * .357 - 20, Y * .6)), w } }
+// how much of a window is in the picture, 0 to 1
+function seenPart(p, q, w, h) { let n = 0; for (let i = 0; i < 7; i++)for (let j = 0; j < 5; j++) { const c = TRK.cam(p, q.x + (i / 3 - 1) * q.W, q.y + (j / 2 - 1) * q.H), x = p.f * c[0] / c[2] + p.cx, y = p.f * c[1] / c[2] + p.cy; if (c[2] > .2 && x > 0 && y > 0 && x < w && y < h) n++ } return n / 35 }
+// a small picture of what is in a window, to tell the windows apart when one was lost
+function look(I, p, q) { const a = []; for (let j = 0; j < 12; j++)for (let i = 0; i < 18; i++) { const c = TRK.cam(p, q.x + ((i + .5) / 9 - 1) * q.W * .86, q.y + ((j + .5) / 6 - 1) * q.H * .82), x = Math.round(p.f * c[0] / c[2] + p.cx), y = Math.round(p.f * c[1] / c[2] + p.cy); if (x < 2 || y < 2 || x > I.w - 3 || y > I.h - 3) return null; let s = 0; for (let v = -2; v < 3; v++)for (let u = -2; u < 3; u++)s += I.a[(y + v) * I.w + x + u]; a.push(s / 25) } const m = a.reduce((x, y) => x + y) / a.length, d = Math.hypot(...a.map(v => v - m)); return d < 60 ? null : a.map(v => (v - m) / d) }
+function sameLook(a) { if (!a) return null; const c = Object.entries(CAM.looks).map(([k, b]) => [a.reduce((s, v, i) => s + v * b[i], 0), +k]).sort((x, y) => y[0] - x[0]); const me = c.find(x => x[1] == S.w); return c.length && c[0][1] != S.w && c[0][0] > .85 && c[0][0] - (me ? me[0] : c[1] ? c[1][0] : 0) > .25 && CAM.wall.L.some(q => q.k == c[0][1]) ? c[0][1] : null }
+function camGuide(w, h, W, H) { const G = guideBox(W, H), c = cover(w, h, W, H), q = CAM.wall.L.find(q => q.k == S.w), f = CAM.f * CAM.L, z = f * 2 * q.W / (G.w / c.k), x = (G.x - c.x) / c.k, y = (G.y - c.y) / c.k; return { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [(x - w / 2) * z / f - q.x, (y - h / 2) * z / f - q.y, z], f, cx: w / 2, cy: h / 2 } }
+function guide(W, H) { const G = guideBox(W, H), g = $('lb').getContext('2d'), h = G.w * .838 / 1.173, r = G.w * 44 / 1173; for (const [c, w] of [['#10242b', 8], [CAM.seen ? '#14c23c' : '#f4dc4a', 4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.roundRect(G.x - G.w / 2, G.y - h / 2, G.w, h, r); g.stroke() } const n = PLAN.win[S.w].t; g.font = '700 22px Inter,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const m = g.measureText(n).width + 28; g.fillStyle = '#f4dc4a'; g.beginPath(); g.roundRect(G.x - m / 2, G.y - 20, m, 40, 8); g.fill(); g.fillStyle = '#10242b'; g.fillText(n, G.x, G.y + 1) }
 // ---------- controls over the camera picture
 const B = (t, f, a = {}) => el('button', { text: t, onclick: f, ...a });
 function diagram(i) { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), m = (t, a) => { const e = document.createElementNS(n, t); for (const k in a) e.setAttribute(k, a[k]); s.append(e) }; s.id = 'dg'; s.setAttribute('viewBox', '0 0 92 74'); s.setAttribute('aria-hidden', 'true'); const d = PLAN.win[S.w].d, x0 = d ? 28 : 14, x1 = d ? 64 : 78; m('rect', { x: x0, y: 14, width: x1 - x0, height: 46, rx: d ? 0 : 5, fill: '#35555f', stroke: '#c9d6da', 'stroke-width': 4 });[[x0, 14], [x1, 14], [x1, 60], [x0, 60]].forEach(([x, y], k) => { if (k <= i) m('circle', { cx: x, cy: y, r: k == i ? 10 : 6, fill: k == i ? '#f4dc4a' : '#14c23c', stroke: '#10242b', 'stroke-width': 2 }) }); return s }
 function bar() {
-  const b = $('bt'); b.textContent = ''; const w = PLAN.win[S.w]; $('tt').textContent = w.t; $('cr').style.display = S.step == 'see' ? 'none' : '';
+  const b = $('bt'); b.textContent = ''; const w = PLAN.win[S.w]; $('tt').textContent = w.t; $('cr').style.display = S.step == 'aim' || S.step == 'more' ? '' : 'none';
   if (S.lost) b.append(el('p', { class: 'w', text: 'The phone has lost its place. Move it slowly and point it at something with detail, such as the edge of a window or a seat.' }));
+  if (S.step == 'fit') { b.append(el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Stand straight in front of ' + w.t + ' and fit the black window frame in the yellow one. The cables appear by themselves.' }), pick()); return }
   if (S.step == 'aim') { const i = S.rays.length; b.append(el('div', { class: 'r' }, diagram(i), el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Stand about 2 metres away. Put the cross on the ' + DIAG[i] + ' corner of the ' + (w.d ? 'door opening' : 'black window frame, on its outer edge, in the middle of the curve') + '. Hold still and press the button.' }))); b.append(el('div', { class: 'r' }, B('Set corner ' + (i + 1) + ' of 4', setCorner, { class: 'go', ...(S.lost ? { disabled: '' } : {}) }), B('Undo', () => { S.msg = ''; S.rays.pop(); bar() }, i ? {} : { disabled: '' })), pick()); return }
   if (S.step == 'more') { const i = S.rays.length - 4, q = PLAN.win[S.nb.i], o = besides()[S.nb.k == 'left' ? 'right' : 'left']; b.append(el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Now use ' + q.t + ', the next window to the ' + S.nb.k + '. Put the cross on its ' + (i ? 'bottom ' : 'top ') + S.nb.k + ' corner, the one furthest away from you, hold still and press the button. You can stay where you are.' }), el('div', { class: 'r' }, B('Set far corner ' + (i + 1) + ' of 2', setCorner, { class: 'go', ...(S.lost ? { disabled: '' } : {}) }), ...(o ? [B('Use the window to the ' + o.k, () => { S.nb = o; S.rays.length = 4; S.msg = ''; bar() })] : []), B('Cancel', () => { S.rays.length = 4; S.step = 'see'; S.msg = ''; bar() }))); return }
   const c = S.sel >= 0 && PLAN.cab[S.sel], s = S.sp, close = () => B('✕', () => { S.sel = -1; S.sp = null; S.lt = 0; bar() }, { 'aria-label': 'Close' });
   if (s) { const r = el('div', { class: 'r' }); for (const k of s.k) r.append(B(PLAN.cab[k].n, () => { S.sp = null; S.sel = k; S.cy = []; S.lt = 0; bar() })); b.append(el('div', { class: 'r' }, el('b', { text: 'Splitter ' + s.c }), el('p', { text: s.ok ? 'Location checked' : '' }), close()), r); return }
   if (c) { const d = el('span', { class: 'd' }); d.style.background = PLAN.types[c.t][1]; b.append(el('div', { class: 'r' }, d, el('b', { text: c.n }), el('p', { text: c.u }), close()), el('p', { class: 's', text: c.f + ' → ' + c.o + '. ' + PLAN.types[c.t][0] })); if (S.cy.length > 1) b.append(el('div', { class: 'r' }, B('Next cable here', () => { S.sel = S.cy[(S.cy.indexOf(S.sel) + 1) % S.cy.length]; S.lt = 0; bar() }))); return }
   const ts = el('select', { 'aria-label': 'Cable type to show', onchange: e => { S.type = +e.target.value; fill() } }, el('option', { value: -1, text: 'All cable types' }), ...PLAN.types.map((t, i) => el('option', { value: i, text: t[0] }))); ts.value = S.type;
-  const nb = besides(), more = !S.exact && !PLAN.win[S.w0].d && (nb.left || nb.right);
-  b.append(el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Aligned on ' + PLAN.win[S.w0].t + '. ' + (S.exact ? 'Align again after two or three panels, or when the cables leave the tray.' : 'Good for this panel only. For the panels beside it, choose “More exact”.') }), el('div', { class: 'r' }, ts, B(S.hide ? 'Show cables' : 'Hide cables', () => { S.hide = !S.hide; bar() }), B('Align again', again, more ? {} : { class: 'go' }), ...(more ? [B('More exact', () => { S.nb = nb.left && nb.right ? (nb.left.a < nb.right.a ? nb.left : nb.right) : nb.left || nb.right; S.msg = ''; S.step = 'more'; bar() }, { class: 'go' })] : [])), el('div', { class: 'r' }, B('Lower', () => { S.dz -= .01; bar() }), B('Higher', () => { S.dz += .01; bar() }), el('p', { class: 's', text: 'Moves the cables up or down by 1 cm. Now ' + (S.dz >= 0 ? '+' : '') + Math.round(S.dz * 100) + ' cm on the plan.' })));
+  const cm = S.mode == 'cam', nb = besides(), more = !cm && !S.exact && !PLAN.win[S.w0].d && (nb.left || nb.right);
+  b.append(cm ? el('p', { class: CAM.hint ? 'w' : '', text: CAM.hold ? 'The picture is on hold. Tap a cable or a splitter.' : CAM.hint ? 'Bring the edge of a window into the picture, or the cables will drift.' : 'Following the windows at ' + w.t + '. Keep part of a window in the picture. Wrong panel? Press Start again.' }) : el('p', { text: (S.msg ? S.msg + ' ' : '') + 'Aligned on ' + PLAN.win[S.w0].t + '. ' + (S.exact ? 'Align again after two or three panels, or when the cables leave the tray.' : 'Good for this panel only. For the panels beside it, choose “More exact”.') }), el('div', { class: 'r' }, ts, B(S.hide ? 'Show cables' : 'Hide cables', () => { S.hide = !S.hide; bar() }), ...(cm ? [B(CAM.hold ? 'Go on' : 'Hold picture', () => { CAM.hold = !CAM.hold; bar() }, { class: 'go' })] : []), B(cm ? 'Start again' : 'Align again', cm ? () => { CAM.hold = false; CAM.seen = 0; S.step = 'fit'; S.msg = ''; S.VP = null; if (CAM.tr) CAM.tr.p = null; bar() } : again, more || cm ? {} : { class: 'go' }), ...(more ? [B('More exact', () => { S.nb = nb.left && nb.right ? (nb.left.a < nb.right.a ? nb.left : nb.right) : nb.left || nb.right; S.msg = ''; S.step = 'more'; bar() }, { class: 'go' })] : [])), el('div', { class: 'r' }, B('Lower', () => { S.dz -= .01; bar() }), B('Higher', () => { S.dz += .01; bar() }), el('p', { class: 's', text: 'Moves the cables up or down by 1 cm. Now ' + (S.dz >= 0 ? '+' : '') + Math.round(S.dz * 100) + ' cm on the plan.' })));
 }
-const pick = () => { const s = el('select', { 'aria-label': 'Panel in front of you', onchange: e => { S.w = +e.target.value; S.rays = []; S.msg = ''; $('ws').value = S.w; bar() } }); PLAN.win.forEach((w, i) => s.append(el('option', { value: i, text: w.t }))); s.value = S.w; return el('label', { class: 'r' }, el('span', { text: 'Panel' }), s) };
+const pick = () => { const s = el('select', { 'aria-label': 'Panel in front of you', onchange: e => { S.w = +e.target.value; S.rays = []; S.msg = ''; $('ws').value = S.w; if (S.mode == 'cam') { CAM.seen = 0; camWall() } bar() } }); PLAN.win.forEach((w, i) => S.mode == 'cam' && w.d || s.append(el('option', { value: i, text: w.t }))); s.value = S.w; return el('label', { class: 'r' }, el('span', { text: 'Panel' }), s) };
 function setCorner() {
   const h = S.hist; if (h.length < 3) return; const o = [0, 1, 2].map(i => h.reduce((s, q) => s + q.o[i], 0) / h.length), d = nrm([0, 1, 2].map(i => h.reduce((s, q) => s + q.d[i], 0)));
   if (Math.max(...h.map(q => Math.acos(clamp(dot(q.d, d), -1, 1)))) > .012) { S.msg = 'The phone was moving.'; bar(); return } S.msg = ''; S.rays.push({ o, d }); 
@@ -191,10 +340,15 @@ function tap(x, y) {
   D.sort((a, b) => a[0] - b[0]); S.cy = D.map(d => d[1]); S.sp = null; S.sel = l && l.c != null ? l.c : S.cy.length ? S.cy[0] : -1; if (S.sel >= 0 && !S.cy.includes(S.sel)) S.cy.unshift(S.sel); S.lt = 0; bar();
 }
 $('lb').addEventListener('pointerup', e => { const r = $('lb').getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top) });
-$('ex').onclick = () => S.ses && S.ses.end();
+$('ex').onclick = () => S.mode == 'cam' ? history.back() : S.ses && S.ses.end();
+const camFail = e => { if (CAM.on) camStop(); $('ge').textContent = e && e.name == 'NotAllowedError' ? 'Chrome was not allowed to use the camera for this page. Tap the icon to the left of the address, open Permissions and allow the camera.' : e && e.name == 'NotReadableError' ? 'The camera is in use. Close other apps that use it and try again.' : 'The camera could not start (' + (e && (e.message || e.name) || 'error') + ').'; ready() };
 $('go').onclick = async () => {
-  $('ge').textContent = ''; $('go').disabled = true; let ses;
-  try { ses = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'dom-overlay'], domOverlay: { root: $('ov') } }) } catch (e) { $('ge').textContent = e && e.name == 'NotAllowedError' ? 'Chrome was not allowed to use the camera for this page. Press Start again and choose Allow.' : 'The live view could not start (' + (e && e.name || 'error') + '). Close other apps that use the camera and try again.'; ready(); return }
+  $('ge').textContent = ''; $('go').disabled = true; let ses; S.mode = '';
+  if (!XR) { try { await camStart() } catch (e) { camFail(e) } return }
+  try { ses = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'dom-overlay'], domOverlay: { root: $('ov') } }) } catch (e) {
+    if (e && e.name == 'NotAllowedError') { $('ge').textContent = 'Chrome was not allowed to use the camera for this page. Press Start again and choose Allow.'; ready(); return }
+    XR = false; try { localStorage.setItem('noxr', '1') } catch (x) { } mode(); try { await camStart() } catch (x) { camFail(x) } return // the browser promised it, but this phone cannot do it
+  }
   try {
     const cv = document.createElement('canvas'), gl = S.cv && S.gl && !S.gl.isContextLost() ? S.gl : cv.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: true }); if (!gl) throw new Error('WebGL 2'); if (gl.makeXRCompatible) await gl.makeXRCompatible(); S.cv = gl.canvas; S.gl = gl;
     Object.assign(S, { ses, step: 'aim', rays: [], M: null, VP: null, hist: [], lab: [], lost: false, sel: -1, sp: null, type: -1, hide: false, msg: '', w: +$('ws').value, dz: (PLAN.dz || 0) / 1e3 }); marks(); glInit(gl); ses.updateRenderState({ baseLayer: new XRWebGLLayer(ses, gl) }); S.ref = await ses.requestReferenceSpace('local');
@@ -202,5 +356,6 @@ $('go').onclick = async () => {
     ses.addEventListener('end', () => { S.ses = null; S.M = null; $('ov').classList.remove('on'); $('st').hidden = false; ready() }); $('ov').classList.add('on'); $('st').hidden = true; bar(); ses.requestAnimationFrame(frame);
   } catch (e) { $('ge').textContent = 'The live view could not start (' + (e.message || e) + ').'; ses.end().catch(() => { }); ready() }
 };
+$('rx').onclick = async () => { try { localStorage.removeItem('noxr') } catch (e) { } await check(); if (!XR) $('cs').textContent = 'This phone does not have Google’s AR service, so the page uses the camera.' };
 (async () => { check(); try { const t = await idb('readonly', s => s.get('plan')); if (t && !PLAN) usePlan(readPlan(t)) } catch (e) { } if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { }) })();
 </script></body></html>
